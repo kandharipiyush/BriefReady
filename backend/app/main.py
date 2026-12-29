@@ -1,0 +1,85 @@
+import time
+from collections import defaultdict
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+
+from app.config import get_settings
+from app.database import Base, SessionLocal, engine
+from app.routers import analytics, auth, briefs, clarifications, projects, requirements, scope_changes
+from app.services.demo_seed import seed_demo_data
+
+settings = get_settings()
+
+# Lightweight in-memory rate limiter (Redis optional for multi-worker deployments)
+_rate_buckets: dict[str, list[float]] = defaultdict(list)
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    Base.metadata.create_all(bind=engine)
+    db = SessionLocal()
+    try:
+        seed_demo_data(db)
+    finally:
+        db.close()
+    yield
+
+
+app = FastAPI(
+    title=settings.APP_NAME,
+    version=settings.APP_VERSION,
+    description="BriefReady — Evidence-Driven Project Intelligence & Scope Assurance API",
+    lifespan=lifespan,
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_origin_list,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+@app.middleware("http")
+async def rate_limit_middleware(request: Request, call_next):
+    # Skip health check and CORS preflight
+    if request.method == "OPTIONS" or request.url.path in ("/", "/api/health"):
+        return await call_next(request)
+    client_ip = request.client.host if request.client else "unknown"
+    now = time.time()
+    window_start = now - 60.0
+    bucket = [t for t in _rate_buckets[client_ip] if t > window_start]
+    if len(bucket) >= settings.RATE_LIMIT_PER_MINUTE * 4:  # generous for SPA burst calls
+        return JSONResponse(status_code=429, content={"detail": "Rate limit exceeded. Please retry shortly."})
+    bucket.append(now)
+    _rate_buckets[client_ip] = bucket
+    return await call_next(request)
+
+
+app.include_router(auth.router)
+app.include_router(projects.router)
+app.include_router(requirements.router)
+app.include_router(clarifications.router)
+app.include_router(scope_changes.router)
+app.include_router(briefs.router)
+app.include_router(analytics.router)
+
+
+@app.get("/")
+def root():
+    return {
+        "name": "BriefReady API",
+        "tagline": "From Vague Requests to Verified Project Scope.",
+        "version": settings.APP_VERSION,
+        "ai_configured": settings.ai_enabled,
+        "docs": "/docs",
+    }
+
+
+@app.get("/api/health")
+def health():
+    return {"status": "ok", "ai_configured": settings.ai_enabled}

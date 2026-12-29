@@ -1,0 +1,39 @@
+# Dependencies
+node_modules/
+frontend/node_modules/
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+
+# Build outputs
+dist/
+frontend/dist/
+build/
+
+# Environment & Secrets
+.env
+backend/.env
+frontend/.env
+*.local
+
+# Local databases & test caches
+*.db
+*.sqlite
+*.sqlite3
+backend/briefready.db
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Logs & OS files
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+
+# Editor
+.vscode/
+.idea/
