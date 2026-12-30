@@ -13,7 +13,11 @@ elif database_url.startswith("postgresql://"):
     database_url = database_url.replace("postgresql://", "postgresql+psycopg2://", 1)
 is_sqlite = database_url.startswith("sqlite")
 
-connect_args = {"check_same_thread": False} if is_sqlite else {}
+connect_args = (
+    {"check_same_thread": False}
+    if is_sqlite
+    else {"connect_timeout": 10, "options": "-c lock_timeout=10000 -c statement_timeout=30000"}
+)
 engine = create_engine(database_url, connect_args=connect_args, pool_pre_ping=not is_sqlite)
 
 if is_sqlite:

@@ -1,4 +1,5 @@
 import logging
+import threading
 import time
 from collections import defaultdict
 from contextlib import asynccontextmanager
@@ -17,18 +18,38 @@ logger = logging.getLogger(__name__)
 
 # Lightweight in-memory rate limiter (Redis optional for multi-worker deployments)
 _rate_buckets: dict[str, list[float]] = defaultdict(list)
+_db_ready = False
+_db_init_error: str = ""
+
+
+def _init_db_and_seed() -> None:
+    global _db_ready, _db_init_error
+    for attempt in range(1, 6):
+        try:
+            logger.info("Initializing database schema (attempt %d/5)...", attempt)
+            Base.metadata.create_all(bind=engine)
+            db = SessionLocal()
+            try:
+                seed_demo_data(db)
+            finally:
+                db.close()
+            _db_ready = True
+            _db_init_error = ""
+            logger.info("Database schema and demo seed ready.")
+            return
+        except Exception as exc:
+            _db_init_error = type(exc).__name__
+            logger.warning("Database init attempt %d failed (%s): %s", attempt, type(exc).__name__, str(exc)[:240])
+            time.sleep(min(attempt * 2, 10))
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     if settings.ENVIRONMENT.lower() == "production" and "change-in-production" in settings.SECRET_KEY:
         logger.warning("SECURITY WARNING: Default SECRET_KEY detected in production! Set SECRET_KEY in environment.")
-    Base.metadata.create_all(bind=engine)
-    db = SessionLocal()
-    try:
-        seed_demo_data(db)
-    finally:
-        db.close()
+    # Run DB creation/seed off the startup blocking path so Uvicorn binds $PORT immediately on Render
+    t = threading.Thread(target=_init_db_and_seed, daemon=True)
+    t.start()
     yield
 
 
@@ -90,4 +111,4 @@ def root():
 
 @app.get("/api/health")
 def health():
-    return {"status": "ok", "ai_configured": settings.ai_enabled}
+    return {"status": "ok", "ai_configured": settings.ai_enabled, "db_ready": _db_ready}
