@@ -6,9 +6,11 @@ from app.config import get_settings
 settings = get_settings()
 
 database_url = settings.DATABASE_URL
-# Render/Heroku sometimes supply legacy postgres:// scheme which SQLAlchemy 2.x rejects
+# Render/Heroku supply postgres:// or postgresql://; explicitly pin psycopg2 driver for SQLAlchemy 2.x
 if database_url.startswith("postgres://"):
-    database_url = database_url.replace("postgres://", "postgresql://", 1)
+    database_url = database_url.replace("postgres://", "postgresql+psycopg2://", 1)
+elif database_url.startswith("postgresql://"):
+    database_url = database_url.replace("postgresql://", "postgresql+psycopg2://", 1)
 is_sqlite = database_url.startswith("sqlite")
 
 connect_args = {"check_same_thread": False} if is_sqlite else {}
