@@ -8,7 +8,7 @@ from app.database import get_db
 from app.deps import get_current_user, get_user_project
 from app.models import Project, Requirement, ScopeChange, User
 from app.schemas import ScopeChangeAnalyzeRequest, ScopeChangeOut, ScopeChangeUpdate
-from app.services.helpers import log_activity, refresh_project_readiness
+from app.services.helpers import log_activity, next_req_code, refresh_project_readiness
 from app.services.scope_change_engine import analyze_scope_changes
 
 router = APIRouter(prefix="/api", tags=["Scope Changes"])
@@ -93,16 +93,19 @@ def update_scope_change_status(
     if payload.reviewer_note is not None:
         sc.reviewer_note = payload.reviewer_note.strip()
 
-    # If explicitly approved and it's a New Feature / New Integration, add it as a tracked requirement
+    # If explicitly approved and it's a New Feature / New Integration, add it as a tracked requirement (idempotent by change id)
     if payload.approval_status == "APPROVED" and sc.change_type in ("New Feature", "New Integration"):
-        already_exists = any(sc.evidence_quote[:40] in (r.evidence_quote or "") for r in project.requirements if sc.evidence_quote)
+        marker = f"Approved scope change ({sc.id[:8]})"
+        already_exists = any(marker in (r.last_reconciled_reason or "") for r in project.requirements)
         if not already_exists:
-            code = f"REQ-{len(project.requirements) + 1:03d}"
+            code = next_req_code(project.requirements)
+            short_title = sc.new_scope.split(":", 1)[0].strip() if ":" in sc.new_scope else f"Approved {sc.change_type}"
+            short_title = short_title[:100]
             db.add(
                 Requirement(
                     project_id=project.id,
                     req_code=code,
-                    title=f"Approved Change: {sc.change_type}",
+                    title=short_title,
                     description=sc.new_scope,
                     category="Integrations" if sc.change_type == "New Integration" else "Functional",
                     priority="Medium",
@@ -113,11 +116,11 @@ def update_scope_change_status(
                     is_critical_blocker=False,
                     human_approved=True,
                     evidence_quote=sc.evidence_quote,
-                    evidence_verified=True,
-                    evidence_note="Added from approved scope-change message.",
+                    evidence_verified=bool(sc.evidence_quote and sc.evidence_quote.strip() in (sc.submitted_message or "")),
+                    evidence_note="Verified from approved follow-up scope-change message (not in original baseline request).",
                     clarification_evidence=sc.submitted_message,
                     confidence=0.95,
-                    last_reconciled_reason=f"Approved scope change ({sc.id[:8]})",
+                    last_reconciled_reason=marker,
                 )
             )
             db.flush()

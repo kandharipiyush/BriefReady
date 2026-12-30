@@ -13,6 +13,7 @@ from app.models import (
     Project,
     Requirement,
 )
+from app.services.helpers import next_req_code
 
 
 def _is_answer_sufficient(answer: str) -> bool:
@@ -112,7 +113,7 @@ def reconcile_project_answers(project: Project, requirements: List[Requirement],
             q.applied_in_version = next_version
         else:
             # No linked requirement: record as a new clarified requirement so nothing is lost
-            new_code = f"REQ-{len(requirements) + 1:03d}"
+            new_code = next_req_code(requirements)
             new_req = Requirement(
                 project_id=project.id,
                 req_code=new_code,

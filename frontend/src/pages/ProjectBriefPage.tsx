@@ -56,21 +56,51 @@ export function ProjectBriefPage() {
     enabled: !!selectedProjectId,
   });
 
+  const loadedBriefKey = useRef<string>("");
+
   useEffect(() => {
-    if (brief) {
+    if (autoSaveTimer.current) {
+      window.clearTimeout(autoSaveTimer.current);
+      autoSaveTimer.current = null;
+    }
+    loadedBriefKey.current = "";
+    setSaveState("idle");
+    return () => {
+      if (autoSaveTimer.current) {
+        window.clearTimeout(autoSaveTimer.current);
+        autoSaveTimer.current = null;
+      }
+    };
+  }, [selectedProjectId]);
+
+  useEffect(() => {
+    if (!brief) return;
+    const key = `${brief.id}:${brief.version_number}:${brief.last_generated_at}`;
+    if (loadedBriefKey.current !== key) {
+      loadedBriefKey.current = key;
       setTitle(brief.title);
       setSections(brief.sections || []);
       setChecklist(brief.checklist || []);
-      setSaveState("idle");
     }
   }, [brief]);
 
   const saveMut = useMutation({
-    mutationFn: (payload: { title: string; sections: BriefSection[]; checklist: ChecklistItem[] }) =>
-      api.updateBrief(selectedProjectId, payload),
-    onSuccess: () => {
-      setSaveState("saved");
-      qc.invalidateQueries({ queryKey: ["brief", selectedProjectId] });
+    mutationFn: (payload: {
+      projectId: string;
+      title: string;
+      sections: BriefSection[];
+      checklist: ChecklistItem[];
+    }) =>
+      api.updateBrief(payload.projectId, {
+        title: payload.title,
+        sections: payload.sections,
+        checklist: payload.checklist,
+      }),
+    onSuccess: (saved, vars) => {
+      if (vars.projectId === selectedProjectId) {
+        setSaveState("saved");
+      }
+      qc.setQueryData(["brief", vars.projectId], saved);
     },
     onError: () => {
       setSaveState("idle");
@@ -79,11 +109,18 @@ export function ProjectBriefPage() {
   });
 
   const scheduleSave = (nextTitle: string, nextSections: BriefSection[], nextChecklist: ChecklistItem[]) => {
+    const targetProjectId = selectedProjectId;
+    if (!targetProjectId) return;
     setSaveState("saving");
     if (autoSaveTimer.current) window.clearTimeout(autoSaveTimer.current);
     autoSaveTimer.current = window.setTimeout(() => {
-      saveMut.mutate({ title: nextTitle, sections: nextSections, checklist: nextChecklist });
-    }, 900);
+      saveMut.mutate({
+        projectId: targetProjectId,
+        title: nextTitle,
+        sections: nextSections,
+        checklist: nextChecklist,
+      });
+    }, 800);
   };
 
   const regenMut = useMutation({
@@ -237,7 +274,7 @@ export function ProjectBriefPage() {
               <div className="no-print flex justify-end pt-2">
                 <Button
                   size="sm"
-                  onClick={() => saveMut.mutate({ title, sections, checklist })}
+                  onClick={() => saveMut.mutate({ projectId: selectedProjectId, title, sections, checklist })}
                   disabled={saveMut.isPending}
                 >
                   <Save className="h-3.5 w-3.5" /> Save Brief Now

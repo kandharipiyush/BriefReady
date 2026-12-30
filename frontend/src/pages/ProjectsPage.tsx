@@ -7,6 +7,7 @@ import {
   FileText,
   FolderKanban,
   HelpCircle,
+  RotateCcw,
   Search,
   Sparkles,
   Trash2,
@@ -14,10 +15,12 @@ import {
 import { toast } from "sonner";
 import { ReadinessRing } from "@/components/ReadinessRing";
 import { Badge, Button, Card, CardContent, EmptyState, Input, Select, Skeleton } from "@/components/ui/primitives";
+import { useAuth } from "@/context/AuthContext";
 import { api } from "@/lib/api";
 import { formatRelativeDate } from "@/lib/utils";
 
 export function ProjectsPage() {
+  const { user } = useAuth();
   const navigate = useNavigate();
   const qc = useQueryClient();
   const [search, setSearch] = useState("");
@@ -48,6 +51,15 @@ export function ProjectsPage() {
     },
   });
 
+  const resetDemoMut = useMutation({
+    mutationFn: api.resetDemo,
+    onSuccess: () => {
+      qc.invalidateQueries();
+      toast.success("Demo workspace restored to baseline v1!");
+    },
+    onError: (e: any) => toast.error(e.message || "Reset failed"),
+  });
+
   const filtered = projects.filter((p) => {
     const matchesSearch =
       p.title.toLowerCase().includes(search.toLowerCase()) ||
@@ -70,7 +82,20 @@ export function ProjectsPage() {
             Manage analyzed client requests, track readiness versions, and open briefs.
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          {user?.is_demo && (
+            <Button
+              variant="outline"
+              onClick={() => {
+                if (confirm("Reset the Demo Workspace back to its pristine baseline v1 state?")) {
+                  resetDemoMut.mutate();
+                }
+              }}
+              disabled={resetDemoMut.isPending}
+            >
+              <RotateCcw className="h-4 w-4" /> Reset Demo
+            </Button>
+          )}
           <Button variant="outline" onClick={() => demoMut.mutate()} disabled={demoMut.isPending}>
             <Sparkles className="h-4 w-4" /> Load Demo
           </Button>

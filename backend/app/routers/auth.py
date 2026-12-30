@@ -7,7 +7,7 @@ from app.deps import get_current_user
 from app.models import Project, User
 from app.security import create_access_token, hash_password, verify_password
 from app.schemas import AuthResponse, UserLogin, UserOut, UserRegister, UserSettingsUpdate
-from app.services.demo_seed import seed_demo_data
+from app.services.demo_seed import reset_demo_data, seed_demo_data
 
 router = APIRouter(prefix="/api/auth", tags=["Authentication"])
 settings = get_settings()
@@ -48,6 +48,21 @@ def demo_login(db: Session = Depends(get_db)):
     user = seed_demo_data(db)
     token = create_access_token(user.id, user.email)
     return AuthResponse(access_token=token, user=UserOut.model_validate(user))
+
+
+@router.post("/demo/reset")
+def reset_demo_workspace(
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Reset the demo workspace back to its pristine baseline state."""
+    if not user.is_demo:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Demo reset is only available inside the Demo Workspace.",
+        )
+    reset_demo_data(db)
+    return {"status": "reset", "message": "Demo workspace restored to baseline v1."}
 
 
 @router.get("/me", response_model=UserOut)

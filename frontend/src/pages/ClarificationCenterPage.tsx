@@ -281,6 +281,9 @@ export function ClarificationCenterPage() {
                             {q.req_code && <span className="font-mono text-[10px] font-semibold text-muted-foreground">{q.req_code}</span>}
                           </div>
                           <div className="flex items-center gap-1.5">
+                            {dirty && (
+                              <Badge variant="amber">Unsaved edit</Badge>
+                            )}
                             {q.applied_in_version && (
                               <Badge variant="green">Applied v{q.applied_in_version}</Badge>
                             )}

@@ -1,3 +1,4 @@
+import logging
 import time
 from collections import defaultdict
 from contextlib import asynccontextmanager
@@ -12,6 +13,7 @@ from app.routers import analytics, auth, briefs, clarifications, projects, requi
 from app.services.demo_seed import seed_demo_data
 
 settings = get_settings()
+logger = logging.getLogger(__name__)
 
 # Lightweight in-memory rate limiter (Redis optional for multi-worker deployments)
 _rate_buckets: dict[str, list[float]] = defaultdict(list)
@@ -19,6 +21,8 @@ _rate_buckets: dict[str, list[float]] = defaultdict(list)
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    if settings.ENVIRONMENT.lower() == "production" and "change-in-production" in settings.SECRET_KEY:
+        logger.warning("SECURITY WARNING: Default SECRET_KEY detected in production! Set SECRET_KEY in environment.")
     Base.metadata.create_all(bind=engine)
     db = SessionLocal()
     try:
@@ -57,6 +61,10 @@ async def rate_limit_middleware(request: Request, call_next):
         return JSONResponse(status_code=429, content={"detail": "Rate limit exceeded. Please retry shortly."})
     bucket.append(now)
     _rate_buckets[client_ip] = bucket
+    if len(_rate_buckets) > 512:
+        stale_ips = [ip for ip, ts in _rate_buckets.items() if not ts or ts[-1] <= window_start]
+        for ip in stale_ips:
+            _rate_buckets.pop(ip, None)
     return await call_next(request)
 
 

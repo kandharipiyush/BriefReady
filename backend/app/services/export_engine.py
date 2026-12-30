@@ -41,9 +41,35 @@ def brief_to_markdown(brief_title: str, sections: List[Dict[str, Any]], checklis
     return "\n".join(lines)
 
 
+def _pdf_safe_text(text: str) -> str:
+    """Replace Unicode glyphs unsupported by ReportLab's built-in Helvetica font."""
+    replacements = {
+        "✓": "[x]",
+        "☐": "[ ]",
+        "→": "->",
+        "←": "<-",
+        "₹": "INR ",
+        "•": "*",
+        "—": "-",
+        "–": "-",
+        "“": '"',
+        "”": '"',
+        "‘": "'",
+        "’": "'",
+        "×": "x",
+        "…": "...",
+        "≥": ">=",
+        "≤": "<=",
+    }
+    out = text or ""
+    for src, dst in replacements.items():
+        out = out.replace(src, dst)
+    return out
+
+
 def _xml_escape(text: str) -> str:
     return (
-        (text or "")
+        _pdf_safe_text(text)
         .replace("&", "&amp;")
         .replace("<", "&lt;")
         .replace(">", "&gt;")
@@ -128,10 +154,15 @@ def brief_to_pdf_bytes(brief_title: str, sections: List[Dict[str, Any]], checkli
         story.append(Paragraph(_xml_escape(sec.get("content", "") or "To Be Confirmed."), body_style))
 
     if checklist:
-        story.append(Paragraph("Deliverables & Verification Checklist", h2_style))
+        story.append(Paragraph("Deliverables &amp; Verification Checklist", h2_style))
         rows = [["Done", "ID", "Item", "Status"]]
         for item in checklist:
-            rows.append(["✓" if item.get("done") else "☐", item.get("req_code", ""), item.get("text", ""), item.get("status", "")])
+            rows.append([
+                "[x]" if item.get("done") else "[ ]",
+                _pdf_safe_text(item.get("req_code", "")),
+                Paragraph(_xml_escape(item.get("text", "")), body_style),
+                _pdf_safe_text(item.get("status", "")),
+            ])
         t = Table(rows, colWidths=[0.5 * inch, 0.8 * inch, 4.7 * inch, 1.1 * inch], repeatRows=1)
         t.setStyle(
             TableStyle(

@@ -16,7 +16,8 @@ class Settings(BaseSettings):
 
     # External AI Provider (never exposed to browser)
     GEMINI_API_KEY: str = ""
-    GEMINI_MODEL: str = "gemini-2.5-flash"
+    GEMINI_MODEL: str = "gemini-3.5-flash-lite"
+    GEMINI_TIMEOUT_SECONDS: int = 30
 
     # Limits & Privacy
     MAX_REQUEST_CHARS: int = 30000

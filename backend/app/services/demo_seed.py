@@ -455,3 +455,13 @@ def seed_demo_data(db: Session) -> User:
 
     db.commit()
     return user
+
+
+def reset_demo_data(db: Session) -> User:
+    """Restore the demo account's preloaded projects to pristine baseline state."""
+    user = db.query(User).filter(User.email == settings.DEMO_USER_EMAIL).first()
+    if user:
+        db.query(ActivityLog).filter(ActivityLog.owner_id == user.id).delete()
+        db.query(Project).filter(Project.owner_id == user.id).delete()
+        db.commit()
+    return seed_demo_data(db)

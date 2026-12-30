@@ -5,10 +5,10 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.deps import get_current_user, get_user_project
-from app.models import AmbiguityFlag, ContradictionFlag, Requirement, User
+from app.models import AmbiguityFlag, ClarificationQuestion, ContradictionFlag, Requirement, User
 from app.schemas import RequirementCreate, RequirementOut, RequirementUpdate
 from app.services.evidence_engine import verify_evidence
-from app.services.helpers import log_activity, refresh_project_readiness
+from app.services.helpers import log_activity, next_req_code, refresh_project_readiness
 
 router = APIRouter(prefix="/api", tags=["Requirements"])
 
@@ -42,8 +42,7 @@ def create_requirement(
     db: Session = Depends(get_db),
 ):
     project = get_user_project(project_id, user, db)
-    next_num = len(project.requirements) + 1
-    code = f"REQ-{next_num:03d}"
+    code = next_req_code(project.requirements)
 
     ev = verify_evidence(project.original_request, payload.evidence_quote, payload.status)
     # Manual requirements keep user's chosen status but still record verification accurately
@@ -130,6 +129,10 @@ def delete_requirement(
         raise HTTPException(status_code=404, detail="Requirement not found.")
     project = get_user_project(req.project_id, user, db)
     code = req.req_code
+    db.query(ClarificationQuestion).filter(
+        ClarificationQuestion.project_id == project.id,
+        ClarificationQuestion.requirement_id == req.id,
+    ).update({"req_code": "", "requirement_id": None})
     db.delete(req)
     db.flush()
     refresh_project_readiness(db, project)

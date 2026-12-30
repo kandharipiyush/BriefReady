@@ -14,6 +14,11 @@ import type {
 } from "@/types";
 
 const TOKEN_KEY = "briefready_token";
+const API_BASE = ((import.meta as any).env?.VITE_API_URL || "").replace(/\/+$/, "");
+
+function buildUrl(path: string): string {
+  return API_BASE && path.startsWith("/") ? `${API_BASE}${path}` : path;
+}
 
 export function getToken(): string | null {
   return localStorage.getItem(TOKEN_KEY);
@@ -44,7 +49,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   if (token) {
     headers["Authorization"] = `Bearer ${token}`;
   }
-  const res = await fetch(path, { ...options, headers });
+  const res = await fetch(buildUrl(path), { ...options, headers });
   if (res.status === 204) {
     return undefined as unknown as T;
   }
@@ -58,6 +63,9 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     } catch {
       // ignore parse error
     }
+    if (res.status === 401 && token && !path.startsWith("/api/auth/login") && !path.startsWith("/api/auth/register")) {
+      setToken(null);
+    }
     throw new ApiError(msg, res.status);
   }
   return res.json();
@@ -67,7 +75,7 @@ async function downloadFile(path: string): Promise<{ blob: Blob; filename: strin
   const token = getToken();
   const headers: Record<string, string> = {};
   if (token) headers["Authorization"] = `Bearer ${token}`;
-  const res = await fetch(path, { headers });
+  const res = await fetch(buildUrl(path), { headers });
   if (!res.ok) {
     throw new ApiError(`Export failed (${res.status})`, res.status);
   }
@@ -87,6 +95,7 @@ export const api = {
   login: (payload: { email: string; password: string }) =>
     request<AuthResponse>("/api/auth/login", { method: "POST", body: JSON.stringify(payload) }),
   demoLogin: () => request<AuthResponse>("/api/auth/demo", { method: "POST" }),
+  resetDemo: () => request<{ status: string; message: string }>("/api/auth/demo/reset", { method: "POST" }),
   me: () => request<User>("/api/auth/me"),
   updateSettings: (payload: Partial<Pick<User, "full_name" | "role" | "company" | "ai_consent_default" | "retain_raw_requests">>) =>
     request<User>("/api/auth/me", { method: "PATCH", body: JSON.stringify(payload) }),

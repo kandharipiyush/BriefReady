@@ -1,23 +1,32 @@
+import React, { Suspense, lazy } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "sonner";
 import { AppShell } from "@/components/AppShell";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
+import { Skeleton } from "@/components/ui/primitives";
 import { AuthProvider } from "@/context/AuthContext";
 import { ThemeProvider } from "@/context/ThemeContext";
-import { AnalyticsPage } from "@/pages/AnalyticsPage";
-import { ClarificationCenterPage } from "@/pages/ClarificationCenterPage";
-import { DashboardPage } from "@/pages/DashboardPage";
-import { IntelligenceWorkspacePage } from "@/pages/IntelligenceWorkspacePage";
 import { LandingPage } from "@/pages/LandingPage";
 import { LoginPage } from "@/pages/LoginPage";
-import { NewAnalysisPage } from "@/pages/NewAnalysisPage";
-import { ProjectBriefPage } from "@/pages/ProjectBriefPage";
-import { ProjectsPage } from "@/pages/ProjectsPage";
 import { RegisterPage } from "@/pages/RegisterPage";
-import { RequirementsDirectoryPage } from "@/pages/RequirementsDirectoryPage";
-import { ScopeChangesPage } from "@/pages/ScopeChangesPage";
-import { SettingsPage } from "@/pages/SettingsPage";
+
+const DashboardPage = lazy(() => import("@/pages/DashboardPage").then((m) => ({ default: m.DashboardPage })));
+const ProjectsPage = lazy(() => import("@/pages/ProjectsPage").then((m) => ({ default: m.ProjectsPage })));
+const IntelligenceWorkspacePage = lazy(() =>
+  import("@/pages/IntelligenceWorkspacePage").then((m) => ({ default: m.IntelligenceWorkspacePage }))
+);
+const NewAnalysisPage = lazy(() => import("@/pages/NewAnalysisPage").then((m) => ({ default: m.NewAnalysisPage })));
+const RequirementsDirectoryPage = lazy(() =>
+  import("@/pages/RequirementsDirectoryPage").then((m) => ({ default: m.RequirementsDirectoryPage }))
+);
+const ClarificationCenterPage = lazy(() =>
+  import("@/pages/ClarificationCenterPage").then((m) => ({ default: m.ClarificationCenterPage }))
+);
+const ScopeChangesPage = lazy(() => import("@/pages/ScopeChangesPage").then((m) => ({ default: m.ScopeChangesPage })));
+const ProjectBriefPage = lazy(() => import("@/pages/ProjectBriefPage").then((m) => ({ default: m.ProjectBriefPage })));
+const AnalyticsPage = lazy(() => import("@/pages/AnalyticsPage").then((m) => ({ default: m.AnalyticsPage })));
+const SettingsPage = lazy(() => import("@/pages/SettingsPage").then((m) => ({ default: m.SettingsPage })));
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -28,10 +37,22 @@ const queryClient = new QueryClient({
   },
 });
 
+function PageFallback() {
+  return (
+    <div className="space-y-4">
+      <Skeleton className="h-10 w-64" />
+      <Skeleton className="h-44 w-full" />
+      <Skeleton className="h-64 w-full" />
+    </div>
+  );
+}
+
 function ShellRoute({ children }: { children: React.ReactNode }) {
   return (
     <ProtectedRoute>
-      <AppShell>{children}</AppShell>
+      <AppShell>
+        <Suspense fallback={<PageFallback />}>{children}</Suspense>
+      </AppShell>
     </ProtectedRoute>
   );
 }

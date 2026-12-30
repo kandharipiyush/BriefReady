@@ -80,6 +80,13 @@ export function IntelligenceWorkspacePage() {
   });
 
   useEffect(() => {
+    setActiveReqId(null);
+    setEditing(false);
+    setSearch("");
+    setStatusFilter("ALL");
+  }, [projectId]);
+
+  useEffect(() => {
     if (project?.requirements?.length && !activeReqId) {
       setActiveReqId(project.requirements[0].id);
     }
@@ -243,6 +250,28 @@ export function IntelligenceWorkspacePage() {
           </Button>
         </div>
       </div>
+
+      {/* Demo Walkthrough Strip for Hackathon Judges */}
+      {project.is_demo && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/25 bg-primary/5 px-4 py-2.5 text-xs">
+          <div className="flex flex-wrap items-center gap-2 text-foreground">
+            <Badge variant="blue">2-Min Demo</Badge>
+            <span className="font-medium">
+              1. Click any requirement to verify its source quote →
+            </span>
+            <Link to={`/app/clarifications?project=${project.id}`} className="font-semibold text-primary hover:underline">
+              2. Answer &amp; Reconcile →
+            </Link>
+            <Link to={`/app/scope-changes?project=${project.id}`} className="font-semibold text-primary hover:underline">
+              3. Scope Changes →
+            </Link>
+            <Link to={`/app/briefs?project=${project.id}`} className="font-semibold text-primary hover:underline">
+              4. Export Brief
+            </Link>
+          </div>
+          <span className="text-[11px] text-muted-foreground">Live editable records • Not a mock</span>
+        </div>
+      )}
 
       {/* Readiness Summary */}
       <ReadinessPanel readiness={project.readiness} />

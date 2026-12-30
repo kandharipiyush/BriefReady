@@ -76,13 +76,14 @@ npm run dev
 ## Gemini API Configuration (Optional)
 
 BriefReady works immediately **without** an API key using its local deterministic intelligence engine.  
-To enable Google Gemini API extraction on the backend:
+To enable **real Google Gemini API** extraction on the backend (verified live with `gemini-3.5-flash-lite` and automatic failover to `gemini-3.8-flash` on transient `503` spikes):
 
-1. Add `GEMINI_API_KEY=your_key_here` to `backend/.env`.
-2. Restart the FastAPI server.
-3. Toggle **External AI Processing Consent** on the **New Analysis** page.
+1. Copy `backend/.env.example` to `backend/.env` (already excluded by `.gitignore`).
+2. Set `GEMINI_API_KEY=YOUR_API_KEY_HERE` and `GEMINI_MODEL=gemini-3.5-flash-lite` in `backend/.env`.
+3. Restart the FastAPI server (`python -m uvicorn app.main:app --reload --port 8000`).
+4. Toggle **External AI Processing Consent** on the **New Analysis** page.
 
-API keys are never sent to or stored in the browser.
+API keys are read exclusively server-side, redacted from error logs, and never sent to or stored in the browser.
 
 ---
 
